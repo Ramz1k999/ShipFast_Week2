@@ -98,7 +98,7 @@ def parse_datetime(value) -> dt.datetime | None:
 def parse_date(value) -> dt.date | None:
     """T2. YYYY-MM-DD, DD.MM.YYYY or MM/DD/YYYY -> date. None if empty."""
     if value is None:
-            return None
+        return None
 
     text = str(value).strip()
 
@@ -115,9 +115,37 @@ def parse_date(value) -> dt.date | None:
 
 def parse_weight(value) -> float | None:
     """T3. '1.5', '1,5', '2.25 kg', '1500g' -> kilograms rounded to 3 decimals. None if empty."""
-    raise NotImplementedError
+    if value is None:
+        return None
 
+    text = str(value).strip().lower()
+
+    if text == "":
+        return None
+
+    match = re.fullmatch(r"(-?[0-9]+(?:[.,][0-9]+)?)\s*(kg|g)?", text)
+    if match is None:
+        raise ValueError(f"bad weight: {value!r}")
+
+    number = float(match.group(1).replace(",", "."))
+    unit = match.group(2) 
+
+    if unit == 'g':
+        number = number / 1000
+
+    return round(number, 3)
 
 def normalize_phone(value) -> str | None:
     """T3. Any Uzbek phone spelling -> '+998XXXXXXXXX', or None if it isn't a valid Uzbek number."""
-    raise NotImplementedError
+    if value is None:
+        return None
+    digits = re.sub(r"[^0-9]", "", str(value))
+
+    if len(digits) == 12 and digits.startswith("998"):
+        return "+" + digits
+    if len(digits) == 9:
+        return "+998" + digits
+    if len(digits) == 10 and digits.startswith("8"):
+        return "+998" + digits[-9:]
+
+    return None
