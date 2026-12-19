@@ -5,6 +5,7 @@ import datetime as dt
 import re
 from decimal import Decimal
 
+TASHKENT = dt.timezone(dt.timedelta(hours=5))
 
 def parse_amount(value) -> Decimal | None:
     """T1. A money string (or int/Decimal) -> Decimal with exactly 2 decimals, None if empty, ValueError if invalid."""
@@ -62,13 +63,55 @@ def parse_amount(value) -> Decimal | None:
 
 def parse_datetime(value) -> dt.datetime | None:
     """T2. Any supported timestamp -> NAIVE datetime in Tashkent local time (UTC+5). None if empty."""
-    raise NotImplementedError
+    if value is None:
+                return None
+    
+    text = str(value).strip()
+    
+    if text == "":
+        return None
 
+    if re.fullmatch(r"[0-9]{9,11}", text):
+        return dt.datetime(1970, 1, 1, 5) + dt.timedelta(seconds=int(text))
+
+    for fmt in [
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%d.%m.%Y %H:%M:%S",
+        "%d.%m.%Y %H:%M",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+        "%m/%d/%Y %H:%M:%S",
+        "%m/%d/%Y %H:%M"
+    ]:
+        for zone in ["", "%z"]:
+            try:
+                result = dt.datetime.strptime(text, fmt + zone)
+            except ValueError:
+                continue                  # не подошёл, берём следующий
+            if result.tzinfo is not None:
+                result = result.astimezone(TASHKENT).replace(tzinfo=None)
+            return result
+
+    raise ValueError(f"bad datetime: {value!r}")
 
 def parse_date(value) -> dt.date | None:
     """T2. YYYY-MM-DD, DD.MM.YYYY or MM/DD/YYYY -> date. None if empty."""
-    raise NotImplementedError
+    if value is None:
+            return None
 
+    text = str(value).strip()
+
+    if text == "":
+        return None
+
+    for fmt in ["%Y-%m-%d", "%d.%m.%Y", "%m/%d/%Y"]:
+        try:
+            return dt.datetime.strptime(text, fmt).date()
+        except ValueError:
+            pass
+
+    raise ValueError(f"bad date: {value!r}")
 
 def parse_weight(value) -> float | None:
     """T3. '1.5', '1,5', '2.25 kg', '1500g' -> kilograms rounded to 3 decimals. None if empty."""
