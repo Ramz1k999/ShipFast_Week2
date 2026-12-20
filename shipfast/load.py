@@ -21,7 +21,30 @@ CREATE TABLE IF NOT EXISTS shipfast.shipments (
 );
 """
 
+UPSERT = """
+INSERT INTO shipfast.shipments
+VALUES (%(shipment_id)s, %(customer_phone)s, %(carrier_code)s, %(origin_city)s, %(dest_city)s, %(created_at)s,
+        %(promised_date)s, %(weight_kg)s, %(cost)s, %(currency)s, %(status)s, %(updated_at)s)
+ON CONFLICT (shipment_id) DO UPDATE SET
+    customer_phone = EXCLUDED.customer_phone,
+    carrier_code = EXCLUDED.carrier_code,
+    origin_city = EXCLUDED.origin_city,
+    dest_city = EXCLUDED.dest_city,
+    created_at = EXCLUDED.created_at,
+    promised_date = EXCLUDED.promised_date,
+    weight_kg = EXCLUDED.weight_kg,
+    cost = EXCLUDED.cost,
+    currency = EXCLUDED.currency,
+    status = EXCLUDED.status, 
+    updated_at = EXCLUDED.updated_at
+WHERE EXCLUDED.updated_at > shipfast.shipments.updated_at
+"""
+
 
 def load_shipments(clean, dsn: str) -> None:
     """T9. Create the table if needed and upsert `clean` (re-running must not duplicate; older data never wins)."""
-    raise NotImplementedError
+    rows = clean.to_dict("records")
+    with psycopg.connect(dsn) as conn:
+        conn.execute(DDL)
+        with conn.cursor() as cur:
+            cur.executemany(UPSERT, rows)
